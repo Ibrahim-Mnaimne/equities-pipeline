@@ -20,10 +20,3 @@ DB_CONFIG: dict[str, str] = {
     "user": os.getenv("DB_USER", "postgres"),
     "password": os.getenv("DB_PASSWORD", ""),
 }
-
-if __name__ == "__main__":
-    print("Tickers:", TICKERS)
-    print("API base:", ALPHAVANTAGE_BASE_URL)
-    print("API key set:", bool(ALPHAVANTAGE_API_KEY))
-    print("DB host:", DB_CONFIG["host"])
-    print("DB password set:", bool(DB_CONFIG["password"]))
