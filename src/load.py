@@ -76,3 +76,15 @@ def load_prices(df: pd.DataFrame, conn) -> int:
     conn.commit()
     return len(rows)
 
+def get_latest_date(conn, ticker: str):
+    """
+    Return the most recent date already loaded for this ticker,
+    or None if the ticker has no rows yet.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT MAX(date) FROM daily_prices WHERE ticker = %s;",
+            (ticker,),
+        )
+        return cur.fetchone()[0]
+

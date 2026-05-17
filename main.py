@@ -1,10 +1,10 @@
 """Pipeline orchestrator: runs extract -> transform -> load for all tickers."""
 import time
-
+import pandas as pd
 from config import TICKERS
 from src.extract import fetch_daily_prices, ExtractError
 from src.transform import transform_prices
-from src.load import get_connection, create_table, load_prices
+from src.load import get_connection, create_table, load_prices, get_latest_date
 
 
 # Seconds to wait between API calls , respects Alpha Vantage's per-second limit
@@ -23,17 +23,26 @@ def run_pipeline() -> None:
 
         for index, ticker in enumerate(TICKERS):
             try:
+                latest = get_latest_date(conn, ticker)
                 raw = fetch_daily_prices(ticker)
                 df = transform_prices(raw, ticker)
-                count = load_prices(df, conn)
-                total_loaded += count
-                succeeded.append(ticker)
-                print(f"{ticker}: loaded {count} rows")
+
+                # incremental filter: keep only rows newer from API than what's loaded in postgres
+                if latest is not None:
+                    df = df[df["date"] > pd.Timestamp(latest)]
+
+                if df.empty:
+                    print(f"{ticker}: already up to date, nothing to load")
+                    succeeded.append(ticker)
+                else:
+                    count = load_prices(df, conn)
+                    total_loaded += count
+                    succeeded.append(ticker)
+                    print(f"{ticker}: loaded {count} new rows")
             except ExtractError as e:
                 failed.append(ticker)
                 print(f"{ticker}: SKIPPED — {e}")
 
-            # throttle between API calls ,skip the wait after the last ticker
             if index < len(TICKERS) - 1:
                 time.sleep(API_CALL_DELAY)
 
