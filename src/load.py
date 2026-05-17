@@ -1,5 +1,6 @@
 """Load stage: write transformed price data into Postgres, idempotently."""
 import math
+import logging
 
 import pandas as pd
 import psycopg2
@@ -7,6 +8,7 @@ from psycopg2.extras import execute_values
 
 from config import DB_CONFIG
 
+logger = logging.getLogger(__name__)
 
 CREATE_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS daily_prices (
@@ -48,6 +50,7 @@ def create_table(conn) -> None:
     with conn.cursor() as cur:
         cur.execute(CREATE_TABLE_SQL)
     conn.commit()
+    logger.debug("Ensured daily_prices table exists")
 
 
 def _df_to_rows(df: pd.DataFrame) -> list[tuple]:
@@ -74,7 +77,9 @@ def load_prices(df: pd.DataFrame, conn) -> int:
     with conn.cursor() as cur:
         execute_values(cur, UPSERT_SQL, rows)
     conn.commit()
+    logger.debug("Upserted %d rows for ticker", len(rows))
     return len(rows)
+    
 
 def get_latest_date(conn, ticker: str):
     """

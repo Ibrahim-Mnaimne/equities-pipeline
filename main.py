@@ -1,18 +1,23 @@
 """Pipeline orchestrator: runs extract -> transform -> load for all tickers."""
 import time
 import pandas as pd
+import logging
+from src.logging_config import setup_logging
 from config import TICKERS
 from src.extract import fetch_daily_prices, ExtractError
 from src.transform import transform_prices
 from src.load import get_connection, create_table, load_prices, get_latest_date
 
 
+logger = logging.getLogger(__name__)
 # Seconds to wait between API calls , respects Alpha Vantage's per-second limit
 API_CALL_DELAY = 1.5
 
 
 def run_pipeline() -> None:
     """Run the full ETL pipeline for every configured ticker."""
+    setup_logging()
+    logger.info("Pipeline starting for tickers: %s", TICKERS)
     conn = get_connection()
     try:
         create_table(conn)
@@ -32,23 +37,23 @@ def run_pipeline() -> None:
                     df = df[df["date"] > pd.Timestamp(latest)]
 
                 if df.empty:
-                    print(f"{ticker}: already up to date, nothing to load")
+                    logger.info("%s: already up to date", ticker)
                     succeeded.append(ticker)
                 else:
                     count = load_prices(df, conn)
                     total_loaded += count
                     succeeded.append(ticker)
-                    print(f"{ticker}: loaded {count} new rows")
+                    logger.info("%s: loaded %d new rows", ticker, count)
             except ExtractError as e:
                 failed.append(ticker)
-                print(f"{ticker}: SKIPPED — {e}")
+                logger.warning("%s: skipped — %s", ticker, e)
 
             if index < len(TICKERS) - 1:
                 time.sleep(API_CALL_DELAY)
 
-        print("-" * 40)
-        print(f"Done. Succeeded: {succeeded}. Failed: {failed}.")
-        print(f"Total rows processed: {total_loaded}")
+        
+        logger.info("Pipeline finished. Succeeded: %s. Failed: %s.", succeeded, failed)
+        logger.info("Total rows processed: %d", total_loaded)
     finally:
         conn.close()
 

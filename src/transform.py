@@ -1,6 +1,8 @@
 """Transform stage: clean raw price data and compute derived metrics."""
 import pandas as pd
+import logging
 
+logger = logging.getLogger(__name__)
 
 # Maps Alpha Vantage's ugly keys to clean column names
 COLUMN_RENAME = {
@@ -46,6 +48,7 @@ def transform_prices(raw: dict, ticker: str) -> pd.DataFrame:
     #    rolling(7) makes a 7-row trailing window; .mean() averages it.
     df["ma_7"] = df["close"].rolling(window=7).mean()
 
+    logger.debug("Transformed %s: %d rows", ticker, len(df))
     # final column order
     return df[["ticker", "date", "open", "high", "low", "close",
                "volume", "daily_return", "ma_7"]]
